@@ -1,3 +1,4 @@
+import { taskLocationOptions } from '../utils/taskLocations.js';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { addProjectTaskLocation, createTask, loadAuditEvents, updateTask } from '../services/trackerData.js';
@@ -620,7 +621,7 @@ export default function NativeHomeView({
 
   async function submitQuickTask(event) {
     event.preventDefault();
-    if (!canEdit || !quickTask.label.trim() || isMutating('home:task:create')) return;
+    if (!canEdit || !quickTask.label.trim() || isMutating('home:task:create') || isMutating(['project', quickTask.projectId, 'locations'])) return;
     setQuickTaskMessage(null);
     try {
       await runMutation('home:task:create', async () => {
@@ -718,7 +719,7 @@ export default function NativeHomeView({
         ].filter(Boolean).join(' ')}
       />
 
-      {canEdit ? <QuickTaskForm draft={quickTask} projects={visibleProjects} locationOptions={visibleProjects.find((project) => project.id === quickTask.projectId)?.locations || []} assigneeOptions={assigneeOptions} complianceWarnings={complianceWarnings} saving={isMutating('home:task:create')} message={quickTaskMessage} onChange={updateQuickTask} onAddLocation={addQuickTaskLocation} onSubmit={(event) => void submitQuickTask(event)} /> : null}
+      {canEdit ? <QuickTaskForm draft={quickTask} projects={visibleProjects} locationOptions={taskLocationOptions(visibleProjects.find((project) => project.id === quickTask.projectId), visibleTasks)} assigneeOptions={assigneeOptions} complianceWarnings={complianceWarnings} saving={isMutating('home:task:create') || isMutating(['project', quickTask.projectId, 'locations'])} message={quickTaskMessage} onChange={updateQuickTask} onAddLocation={addQuickTaskLocation} onSubmit={(event) => void submitQuickTask(event)} /> : null}
 
       <div className="home-day-grid">
         {[

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import FluentIcon from './FluentIcon.jsx';
 
 function normalizeLocation(value) {
@@ -28,10 +28,13 @@ export default function TaskLocationField({
     return normalized.sort((left, right) => left.localeCompare(right));
   }, [locations, value]);
 
+  const request = useRef(0);
   useEffect(() => {
+    setSaving(false);
     setAdding(false);
     setDraft('');
     setError('');
+    return () => { request.current += 1; };
   }, [projectId]);
 
   async function saveLocation() {
@@ -45,17 +48,20 @@ export default function TaskLocationField({
       setError('');
       return;
     }
+    const token = ++request.current;
     setSaving(true);
     setError('');
     try {
       const savedLocation = await onAddLocation(projectId, next);
+      if (token !== request.current) return;
       onChange(savedLocation || next);
       setAdding(false);
       setDraft('');
     } catch (saveError) {
+      if (token !== request.current) return;
       setError(saveError instanceof Error ? saveError.message : 'Unable to add location.');
     } finally {
-      setSaving(false);
+      if (token === request.current) setSaving(false);
     }
   }
 
@@ -95,7 +101,7 @@ export default function TaskLocationField({
 
   return (
     <div className={`inline-action-field task-location-field${className ? ` ${className}` : ''}`}>
-      <select className="task-input" value={value} onChange={(event) => onChange(event.target.value)} disabled={disabled || !projectId} aria-label="Task location">
+      <select className="task-input" value={options.find((item) => item.toLocaleLowerCase() === normalizeLocation(value).toLocaleLowerCase()) || ''} onChange={(event) => onChange(event.target.value)} disabled={disabled || !projectId} aria-label="Task location">
         <option value="">{projectId ? 'Location...' : 'Select project first'}</option>
         {options.map((location) => <option key={location} value={location}>{location}</option>)}
       </select>

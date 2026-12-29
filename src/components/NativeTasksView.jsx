@@ -1,3 +1,4 @@
+import { taskLocationOptions } from '../utils/taskLocations.js';
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { buildTaskAssigneeDirectory, buildTaskAssigneeOptions, getVisibleProjectsForUser, getVisibleTasksForUser, personAssignmentLabel } from '../utils/accessUi.js';
 import {
@@ -191,9 +192,8 @@ export default function NativeTasksView({
     [visibleProjects],
   );
   const getProjectLocations = useCallback((projectId) => {
-    const locations = projectMap.get(projectId)?.locations;
-    return Array.isArray(locations) ? locations : [];
-  }, [projectMap]);
+    return taskLocationOptions(projectMap.get(projectId), visibleTasks);
+  }, [projectMap, visibleTasks]);
   const assigneeOptions = useMemo(
     () => buildTaskAssigneeOptions(data.subs || [], data.employees || []),
     [data.employees, data.subs],
@@ -550,9 +550,13 @@ export default function NativeTasksView({
     await downloadFileWithUi(attachment, { failureMessage: 'Unable to download attachment.' });
   }
 
+  function locationSaving(projectId) {
+    return isMutating(['project', projectId, 'locations']);
+  }
+
   async function handleCreateTask(event) {
     event.preventDefault();
-    if (isMutating('task:create') || !newTask.label.trim()) return;
+    if (isMutating('task:create') || locationSaving(newTask.projectId || defaultTaskProjectId) || !newTask.label.trim()) return;
     await runMutation('task:create', async () => {
       try {
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -682,7 +686,7 @@ export default function NativeTasksView({
 
   async function handleEditSave(task) {
     const mutationKey = ['task', task.id, 'save'];
-    if (isMutating(mutationKey) || !editDraft.label.trim()) return;
+    if (isMutating(mutationKey) || locationSaving(editDraft.projectId) || !editDraft.label.trim()) return;
     await runMutation(mutationKey, async () => {
       try {
       if (editPendingFiles.length && typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -813,10 +817,11 @@ export default function NativeTasksView({
     });
   }
 
-  const createSaving = isMutating('task:create');
+  const createSaving = isMutating('task:create') || locationSaving(newTask.projectId || defaultTaskProjectId);
   const personSaving = isMutating('person:create-for-task');
   const emailSaving = isMutating('task-email:continue');
   const isTaskSaving = (taskId) =>
+    (taskId === editingTaskId && locationSaving(editDraft.projectId)) ||
     isMutating(['task', taskId, 'save']) ||
     isMutating(['task', taskId, 'delete']) ||
     isMutating(['task', taskId, 'restore']);
