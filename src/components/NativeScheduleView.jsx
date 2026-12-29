@@ -1,3 +1,4 @@
+import { taskLocationOptions } from '../utils/taskLocations.js';
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { buildTaskAssigneeOptions, getVisibleProjectsForUser, getVisibleTasksForUser, personAssignmentLabel } from '../utils/accessUi.js';
 import {
@@ -1462,7 +1463,7 @@ export default function NativeScheduleView({
   }
 
   async function handleSaveTaskDraft() {
-    if (!taskDraft?.id || !taskDraft.label.trim()) return;
+    if (!taskDraft?.id || !taskDraft.label.trim() || taskSaving) return;
     const mutationKey = ['task', taskDraft.id];
     beginMutation(mutationKey);
     try {
@@ -2396,7 +2397,7 @@ export default function NativeScheduleView({
   const dependencySaving = dependencyDraft
     ? isMutating(['project', dependencyDraft.projectId, 'dependency', dependencyDraft.stepId])
     : false;
-  const taskSaving = taskDraft ? isMutating(['task', taskDraft.id]) : false;
+  const taskSaving = taskDraft ? isMutating(['task', taskDraft.id]) || isMutating(['project', taskDraft.projectId, 'locations']) : false;
   const taskPersonSaving = isMutating(['person', 'create-for-schedule']);
   const inspectionSaving = inspectionDraft
     ? isMutating(['inspection', inspectionDraft.id || 'create'])
@@ -3082,7 +3083,7 @@ export default function NativeScheduleView({
       {taskDraft ? <TaskModal
         draft={taskDraft}
         projects={visibleProjects}
-        locationOptions={visibleProjects.find((project) => project.id === taskDraft.projectId)?.locations || []}
+        locationOptions={taskLocationOptions(visibleProjects.find((project) => project.id === taskDraft.projectId), visibleTasks)}
         assigneeOptions={taskAssigneeOptions}
         complianceWarnings={complianceWarnings}
         saving={taskSaving}
